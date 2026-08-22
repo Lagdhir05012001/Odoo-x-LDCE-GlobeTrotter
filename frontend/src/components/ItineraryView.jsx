@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { MapPin, Calendar, Clock, Award, Landmark, LayoutList, Columns } from 'lucide-react';
+import { MapPin, Calendar, Clock, Award, Landmark, LayoutList, Columns, Star } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
 
 const CATEGORY_ICONS = {
   sightseeing: '🏛️',
@@ -11,8 +12,27 @@ const CATEGORY_ICONS = {
   other: '✨'
 };
 
+const COST_TIER_LABELS = {
+  1: { label: 'Budget-friendly', color: '#10b981' },
+  2: { label: 'Moderate', color: '#06b6d4' },
+  3: { label: 'Premium', color: '#f59e0b' },
+  4: { label: 'Luxury', color: '#ec4899' }
+};
+
+const renderStars = (rating = 5) => {
+  const count = Math.max(1, Math.min(5, rating || 5));
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+      {Array.from({ length: count }).map((_, i) => (
+        <Star key={i} size={13} fill="#facc15" color="#eab308" />
+      ))}
+    </span>
+  );
+};
+
 export default function ItineraryView({ trip }) {
   const [viewMode, setViewMode] = useState('timeline'); // 'timeline' or 'grid'
+  const { formatCurrency } = useCurrency();
 
   const stops = trip.stops || [];
 
@@ -35,7 +55,7 @@ export default function ItineraryView({ trip }) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
         <div>
           <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.5rem' }}>Itinerary Preview</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Review your complete path and schedules</p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Review your complete journey and daily schedules</p>
         </div>
 
         <div className="nav-tabs">
@@ -61,6 +81,8 @@ export default function ItineraryView({ trip }) {
         <div className="timeline-track">
           {sortedStops.map((stop, index) => {
             const hasActivities = stop.activities && stop.activities.length > 0;
+            const tier = COST_TIER_LABELS[stop.cost_index || 2] || COST_TIER_LABELS[2];
+
             return (
               <div key={stop.id} className="timeline-item">
                 
@@ -76,7 +98,7 @@ export default function ItineraryView({ trip }) {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <MapPin style={{ color: 'var(--accent-primary)', width: '20px', height: '20px' }} />
                       <div>
-                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.25rem' }}>{stop.city_name}</h3>
+                        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.25rem', margin: 0 }}>{stop.city_name}</h3>
                         <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{stop.country}</span>
                       </div>
                     </div>
@@ -86,9 +108,12 @@ export default function ItineraryView({ trip }) {
                         <Calendar style={{ width: '12px', height: '12px' }} />
                         {stop.arrival_date || 'No Date'} {stop.departure_date ? `to ${stop.departure_date}` : ''}
                       </span>
-                      <span className="badge badge-success">
-                        Cost Index: {'$'.repeat(stop.cost_index)}
+                      <span className="badge" style={{ background: 'rgba(255,255,255,0.06)', color: tier.color, fontWeight: 700 }}>
+                        {tier.label}
                       </span>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        {renderStars(stop.popularity || 5)}
+                      </div>
                     </div>
                   </div>
 
@@ -138,7 +163,7 @@ export default function ItineraryView({ trip }) {
                             </div>
                             
                             <div style={{ fontWeight: 'bold', color: 'var(--accent-success)', fontSize: '0.95rem' }}>
-                              ${act.cost}
+                              {formatCurrency(act.cost)}
                             </div>
                           </div>
                         ))}
@@ -158,6 +183,8 @@ export default function ItineraryView({ trip }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
           {sortedStops.map((stop, index) => {
             const hasActivities = stop.activities && stop.activities.length > 0;
+            const tier = COST_TIER_LABELS[stop.cost_index || 2] || COST_TIER_LABELS[2];
+
             return (
               <div key={stop.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -171,9 +198,13 @@ export default function ItineraryView({ trip }) {
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.75rem' }}>
-                  <span className="badge badge-success">Cost: {'$'.repeat(stop.cost_index)}</span>
-                  <span className="badge badge-primary">Popularity: {stop.popularity}/5</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem' }}>
+                  <span className="badge" style={{ background: 'rgba(255,255,255,0.06)', color: tier.color, fontWeight: 700 }}>
+                    {tier.label}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                    {renderStars(stop.popularity || 5)}
+                  </div>
                 </div>
 
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '0.75rem', flex: 1 }}>
@@ -187,7 +218,7 @@ export default function ItineraryView({ trip }) {
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '180px' }}>
                             {CATEGORY_ICONS[act.category] || '✨'} {act.name}
                           </span>
-                          <span style={{ fontWeight: 'bold', color: 'var(--accent-success)' }}>${act.cost}</span>
+                          <span style={{ fontWeight: 'bold', color: 'var(--accent-success)' }}>{formatCurrency(act.cost)}</span>
                         </div>
                       ))}
                     </div>

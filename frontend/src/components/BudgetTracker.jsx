@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShieldAlert, Info, TrendingUp, DollarSign } from 'lucide-react';
+import { ShieldAlert, Info, TrendingUp, DollarSign, PieChart, Sparkles, CheckCircle, Lightbulb } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
 
 const CATEGORY_COLORS = {
   sightseeing: '#6366f1', // Indigo
@@ -12,6 +13,8 @@ const CATEGORY_COLORS = {
 };
 
 export default function BudgetTracker({ trip }) {
+  const { formatCurrency, activeCurrency } = useCurrency();
+
   const budget = trip.budget_limit || 1000;
   
   // Calculate total duration in days
@@ -38,6 +41,7 @@ export default function BudgetTracker({ trip }) {
   const totalSpent = allActivities.reduce((acc, curr) => acc + (curr.cost || 0), 0);
   const isOverBudget = totalSpent > budget;
   const avgCostPerDay = Math.round(totalSpent / totalDays);
+  const remainingBudget = Math.max(0, budget - totalSpent);
 
   // Group by category
   const categories = ['sightseeing', 'food', 'adventure', 'transport', 'stay', 'shopping', 'other'];
@@ -54,10 +58,7 @@ export default function BudgetTracker({ trip }) {
     currentDay.setDate(start.getDate() + i);
     const dateStr = currentDay.toISOString().split('T')[0];
 
-    // Find activities happening on this specific date
-    // (If stop arrival/departure match, we group, or we fallback to stops chronologically)
     const cost = allActivities.reduce((acc, act) => {
-      // Simplistic grouping: if stop arrival date equals dateStr, or we partition evenly
       if (act.arrivalDate === dateStr) {
         return acc + (act.cost || 0);
       }
@@ -87,40 +88,54 @@ export default function BudgetTracker({ trip }) {
     <div className="animate-fade-in" style={{ padding: '1.5rem 0' }}>
       
       {/* Alert Banner */}
-      {isOverBudget && (
-        <div className="glass-panel" style={{ padding: '1.25rem', marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', borderColor: 'var(--accent-danger)', background: 'rgba(239,68,68,0.08)' }}>
+      {isOverBudget ? (
+        <div className="glass-panel animate-slide-up" style={{ padding: '1.25rem', marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', borderColor: 'var(--accent-danger)', background: 'rgba(239,68,68,0.08)' }}>
           <ShieldAlert style={{ color: 'var(--accent-danger)', flexShrink: 0, width: '28px', height: '28px' }} />
           <div>
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f87171', marginBottom: '0.2rem' }}>Budget Alert: Limit Exceeded!</h3>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f87171', marginBottom: '0.2rem' }}>
+              Budget Alert: Spending Exceeded!
+            </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Your estimated expenses are **${totalSpent}**, which exceeds your budget cap of **${budget}** by **${totalSpent - budget}**. Consider trimming activity costs or adjusting stops.
+              Your planned expenses are <strong style={{ color: '#fff' }}>{formatCurrency(totalSpent)}</strong>, which exceeds your budget limit of <strong style={{ color: '#fff' }}>{formatCurrency(budget)}</strong> by <strong style={{ color: 'var(--accent-danger)' }}>{formatCurrency(totalSpent - budget)}</strong> in {activeCurrency.code}.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="glass-panel animate-slide-up" style={{ padding: '1.25rem', marginBottom: '2rem', display: 'flex', gap: '1rem', alignItems: 'center', borderColor: 'var(--accent-success)', background: 'rgba(16,185,129,0.08)' }}>
+          <CheckCircle style={{ color: 'var(--accent-success)', flexShrink: 0, width: '28px', height: '28px' }} />
+          <div>
+            <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--accent-success)', marginBottom: '0.2rem' }}>
+              Budget On Track!
+            </h3>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              You have <strong style={{ color: '#fff' }}>{formatCurrency(remainingBudget)}</strong> remaining out of your total {formatCurrency(budget)} allocation.
             </p>
           </div>
         </div>
       )}
 
       {/* Stats summary row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
-        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Spent</span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
+        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Spent</span>
           <span style={{ fontSize: '1.75rem', fontWeight: 800, color: isOverBudget ? 'var(--accent-danger)' : 'var(--accent-success)' }}>
-            ${totalSpent}
+            {formatCurrency(totalSpent)}
           </span>
         </div>
-        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Budget Limit</span>
-          <span style={{ fontSize: '1.75rem', fontWeight: 800 }}>
-            ${budget}
+        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Budget Limit</span>
+          <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            {formatCurrency(budget)}
           </span>
         </div>
-        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Avg. Cost/Day</span>
+        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Avg. Cost / Day</span>
           <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--accent-secondary)' }}>
-            ${avgCostPerDay}
+            {formatCurrency(avgCostPerDay)}
           </span>
         </div>
-        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Trip Length</span>
+        <div className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Trip Length</span>
           <span style={{ fontSize: '1.75rem', fontWeight: 800 }}>
             {totalDays} {totalDays === 1 ? 'Day' : 'Days'}
           </span>
@@ -128,11 +143,13 @@ export default function BudgetTracker({ trip }) {
       </div>
 
       {/* Charts Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '2rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
         
         {/* Category Breakdown (Donut Chart) */}
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '1.5rem', fontSize: '1.2rem' }}>Expenses by Category</h3>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, marginBottom: '1.5rem', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <PieChart size={20} color="var(--accent-primary)" /> Expenses by Category ({activeCurrency.code})
+          </h3>
           
           {categoryData.length === 0 ? (
             <div style={{ padding: '3rem 0', textAlign: 'center', color: 'var(--text-secondary)' }}>
@@ -163,21 +180,21 @@ export default function BudgetTracker({ trip }) {
                   ))}
                 </svg>
                 <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Spent</span>
-                  <strong style={{ fontSize: '1.2rem', fontWeight: 800 }}>${totalSpent}</strong>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Total</span>
+                  <strong style={{ fontSize: '1rem', fontWeight: 800 }}>{formatCurrency(totalSpent)}</strong>
                 </div>
               </div>
 
               {/* Legends */}
-              <div style={{ flex: 1, minWidth: '150px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ flex: 1, minWidth: '150px', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {categoryData.map((cat, i) => (
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
-                      <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: cat.color, display: 'inline-block' }} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}>
+                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: cat.color, display: 'inline-block' }} />
                       <span style={{ textTransform: 'capitalize' }}>{cat.name}</span>
                     </div>
-                    <span style={{ fontSize: '0.9rem', fontWeight: 'bold' }}>
-                      ${cat.cost} ({Math.round((cat.cost / totalSpent) * 100)}%)
+                    <span style={{ fontSize: '0.88rem', fontWeight: 'bold' }}>
+                      {formatCurrency(cat.cost)} ({Math.round((cat.cost / totalSpent) * 100)}%)
                     </span>
                   </div>
                 ))}
@@ -189,7 +206,9 @@ export default function BudgetTracker({ trip }) {
 
         {/* Daily Spending (Bar Chart) */}
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, marginBottom: '1.5rem', fontSize: '1.2rem' }}>Daily Spending Summary</h3>
+          <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, marginBottom: '1.5rem', fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <TrendingUp size={20} color="var(--accent-secondary)" /> Daily Spending Breakdown
+          </h3>
           
           {totalSpent === 0 ? (
             <div style={{ padding: '3rem 0', textAlign: 'center', color: 'var(--text-secondary)' }}>
@@ -197,29 +216,29 @@ export default function BudgetTracker({ trip }) {
               <p>Add activities with costs to build a daily timeline.</p>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginTop: '0.5rem' }}>
               {dailyCosts.map((dayData, index) => {
                 const percent = Math.round((dayData.cost / maxDailyCost) * 100);
                 return (
-                  <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                    <div style={{ width: '60px', fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                  <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div style={{ width: '55px', fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
                       {dayData.day}
                     </div>
                     
-                    {/* SVG/CSS Horizontal Bar */}
+                    {/* Horizontal Bar */}
                     <div style={{ flex: 1, height: '24px', background: 'rgba(255,255,255,0.03)', borderRadius: '6px', overflow: 'hidden', position: 'relative', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <div 
                         style={{ 
-                          width: `${Math.max(3, percent)}%`, 
+                          width: `${Math.max(2, percent)}%`, 
                           height: '100%', 
                           background: 'var(--accent-gradient)', 
                           borderRadius: '6px',
                           transition: 'width 0.8s cubic-bezier(0.4, 0, 0.2, 1)'
-                        }}
+                        }} 
                       />
                       {dayData.cost > 0 && (
-                        <span style={{ position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.8rem', fontWeight: 'bold' }}>
-                          ${dayData.cost}
+                        <span style={{ position: 'absolute', right: '0.6rem', top: '50%', transform: 'translateY(-50%)', fontSize: '0.78rem', fontWeight: 'bold' }}>
+                          {formatCurrency(dayData.cost)}
                         </span>
                       )}
                     </div>
@@ -231,6 +250,28 @@ export default function BudgetTracker({ trip }) {
         </div>
 
       </div>
+
+      {/* Smart Budget Advice Tips */}
+      <div className="glass-panel" style={{ padding: '1.5rem', background: 'linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(6,182,212,0.05) 100%)' }}>
+        <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.15rem', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--accent-secondary)' }}>
+          <Lightbulb size={20} /> Smart Multi-Country Budget Tips ({activeCurrency.flag} {activeCurrency.code})
+        </h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+          <div style={{ padding: '0.75rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.04)' }}>
+            <strong style={{ color: '#fff', display: 'block', marginBottom: '0.2rem' }}>💡 Local FX Buffering</strong>
+            Keep a ~10-15% buffer for live card exchange markups and ATM foreign transaction fees when traveling abroad.
+          </div>
+          <div style={{ padding: '0.75rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.04)' }}>
+            <strong style={{ color: '#fff', display: 'block', marginBottom: '0.2rem' }}>🚆 Off-Peak Transport</strong>
+            Booking high-speed rail passes and intercity buses in advance can reduce your transport category cost by up to 35%.
+          </div>
+          <div style={{ padding: '0.75rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.04)' }}>
+            <strong style={{ color: '#fff', display: 'block', marginBottom: '0.2rem' }}>🎟️ City Pass Savings</strong>
+            Bundle museum entries and public transit passes in destinations like Paris, Rome, and Tokyo for maximum savings.
+          </div>
+        </div>
+      </div>
+
     </div>
   );
 }

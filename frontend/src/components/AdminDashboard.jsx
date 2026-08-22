@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Shield, Users, Compass, BarChart3, Database, TrendingUp, Info } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
 
 export default function AdminDashboard({ token }) {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { formatCurrency, activeCurrency } = useCurrency();
 
   useEffect(() => {
     fetch('http://localhost:5000/api/admin/stats', {
@@ -94,7 +96,9 @@ export default function AdminDashboard({ token }) {
           </div>
           <div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Avg Budget Limit</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)' }}>${stats.avgBudget}</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--accent-success)' }}>
+              {formatCurrency(stats.avgBudget)}
+            </div>
           </div>
         </div>
 
@@ -111,7 +115,7 @@ export default function AdminDashboard({ token }) {
           </h3>
           
           {topDestinations.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', italic: true }}>No stop visits data generated yet.</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontStyle: 'italic' }}>No stop visits data generated yet.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {topDestinations.map((dest, i) => {
@@ -130,7 +134,7 @@ export default function AdminDashboard({ token }) {
                           background: 'linear-gradient(90deg, var(--accent-primary) 0%, var(--accent-secondary) 100%)',
                           borderRadius: '4px',
                           transition: 'width 0.8s ease-out'
-                        }}
+                        }} 
                       />
                     </div>
                   </div>
@@ -144,11 +148,11 @@ export default function AdminDashboard({ token }) {
         <div className="glass-panel" style={{ padding: '1.5rem' }}>
           <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.2rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <BarChart3 style={{ color: 'var(--accent-secondary)', width: '20px', height: '20px' }} />
-            Category Cost Allocation
+            Category Cost Allocation ({activeCurrency.code})
           </h3>
           
           {costDistribution.length === 0 ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', italic: true }}>No costs logged on stops yet.</p>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontStyle: 'italic' }}>No costs logged on stops yet.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {costDistribution.map((dist, i) => {
@@ -157,7 +161,9 @@ export default function AdminDashboard({ token }) {
                   <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem' }}>
                       <span style={{ textTransform: 'capitalize', fontWeight: 'bold' }}>{dist.category}</span>
-                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>${dist.total_cost} ({dist.count} items)</span>
+                      <span style={{ color: 'var(--accent-success)', fontWeight: 'bold' }}>
+                        {formatCurrency(dist.total_cost)} ({dist.count} items)
+                      </span>
                     </div>
                     <div style={{ height: '14px', background: 'rgba(255,255,255,0.03)', borderRadius: '4px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <div 
@@ -167,7 +173,7 @@ export default function AdminDashboard({ token }) {
                           background: 'linear-gradient(90deg, #10b981 0%, #06b6d4 100%)',
                           borderRadius: '4px',
                           transition: 'width 0.8s ease-out'
-                        }}
+                        }} 
                       />
                     </div>
                   </div>

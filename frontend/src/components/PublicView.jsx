@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Compass, Calendar, MapPin, Copy, Clock, LogIn, Sparkles, AlertCircle } from 'lucide-react';
+import { Compass, Calendar, MapPin, Copy, Clock, LogIn, Sparkles, AlertCircle, Wallet } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
+import { useToast } from '../context/ToastContext';
 
 export default function PublicView({ shareId, token, setView, setSelectedTripId, openLoginModal }) {
   const [trip, setTrip] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copying, setCopying] = useState(false);
+
+  const { formatCurrency, activeCurrency } = useCurrency();
+  const { addToast } = useToast();
 
   useEffect(() => {
     if (shareId) {
@@ -30,7 +35,7 @@ export default function PublicView({ shareId, token, setView, setSelectedTripId,
 
   const handleCopyTrip = async () => {
     if (!token) {
-      alert('Please log in or sign up first to copy this trip to your account!');
+      addToast('Please sign in first to clone this trip!', 'info');
       openLoginModal();
       return;
     }
@@ -47,14 +52,15 @@ export default function PublicView({ shareId, token, setView, setSelectedTripId,
 
       if (res.ok) {
         const data = await res.json();
-        alert('Trip successfully copied to your dashboard!');
+        addToast('Trip successfully copied to your dashboard! 🚀', 'success');
         setSelectedTripId(data.id);
         setView('builder');
       } else {
-        alert('Failed to copy trip.');
+        addToast('Failed to copy trip.', 'error');
       }
     } catch (err) {
       console.error('Error copying trip:', err);
+      addToast('Network error while copying trip', 'error');
     } finally {
       setCopying(false);
     }
@@ -89,33 +95,33 @@ export default function PublicView({ shareId, token, setView, setSelectedTripId,
   }, 0);
 
   return (
-    <div className="animate-fade-in" style={{ padding: '2rem 0', maxWidth: '800px', margin: '0 auto' }}>
+    <div className="animate-fade-in" style={{ padding: '2rem 0', maxWidth: '850px', margin: '0 auto' }}>
       
       {/* Top action bar */}
-      <div className="glass-panel animate-float" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', background: 'rgba(99, 102, 241, 0.12)', borderColor: 'var(--accent-primary)' }}>
+      <div className="glass-panel animate-float" style={{ padding: '1rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', background: 'rgba(99, 102, 241, 0.12)', borderColor: 'var(--accent-primary)', flexWrap: 'wrap', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem', fontWeight: 600 }}>
           <Sparkles style={{ color: 'var(--accent-secondary)', width: '18px', height: '18px' }} />
-          <span>You are viewing a shared trip. Want to make it your own?</span>
+          <span>Viewing shared journey. Want to clone and customize it?</span>
         </div>
-        <button onClick={handleCopyTrip} disabled={copying} className="btn btn-primary">
+        <button onClick={handleCopyTrip} disabled={copying} className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           <Copy style={{ width: '16px', height: '16px' }} /> {copying ? 'Copying...' : 'Copy Trip to Dashboard'}
         </button>
       </div>
 
       {/* Main Cover Banner */}
-      <div className="glass-panel" style={{ overflow: 'hidden', marginBottom: '2rem' }}>
-        <div style={{ height: '220px', position: 'relative' }}>
+      <div className="glass-panel" style={{ overflow: 'hidden', marginBottom: '2rem', borderRadius: '16px' }}>
+        <div style={{ height: '240px', position: 'relative' }}>
           <img 
-            src={trip.cover_image} 
+            src={trip.cover_image || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=800&auto=format&fit=crop&q=80'} 
             alt={trip.name} 
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />
-          <div style={{ position: 'absolute', bottom: '1.25rem', left: '1.25rem' }}>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem', fontWeight: 800, textShadow: '0 2px 4px rgba(0,0,0,0.6)' }}>
+          <div style={{ position: 'absolute', bottom: '1.25rem', left: '1.25rem', right: '1.25rem', background: 'linear-gradient(transparent, rgba(0,0,0,0.85))', padding: '1rem', borderRadius: '8px' }}>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', fontWeight: 800, margin: 0, textShadow: '0 2px 4px rgba(0,0,0,0.6)' }}>
               {trip.name}
             </h1>
-            <p style={{ color: 'white', textShadow: '0 1px 2px rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.9rem', marginTop: '0.25rem' }}>
-              <Calendar style={{ width: '14px', height: '14px' }} /> {trip.start_date} to {trip.end_date}
+            <p style={{ color: 'white', textShadow: '0 1px 2px rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.9rem', marginTop: '0.25rem', margin: 0 }}>
+              <Calendar style={{ width: '14px', height: '14px' }} /> {trip.start_date || 'No Date'} to {trip.end_date || 'No Date'}
             </p>
           </div>
         </div>
@@ -123,16 +129,18 @@ export default function PublicView({ shareId, token, setView, setSelectedTripId,
           <p style={{ color: 'var(--text-secondary)', lineHeight: '1.5', fontSize: '0.95rem' }}>
             {trip.description || 'No description provided for this shared travel plan.'}
           </p>
-          <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '1rem', fontSize: '0.85rem' }}>
-            <span style={{ color: 'var(--accent-secondary)' }}><strong>Stops:</strong> {stops.length}</span>
-            <span style={{ color: 'var(--accent-success)' }}><strong>Estimated Cost:</strong> ${totalSpent}</span>
-            <span style={{ color: 'var(--text-muted)' }}><strong>Budget Limit:</strong> ${budget}</span>
+          <div style={{ display: 'flex', gap: '1.5rem', marginTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '1rem', fontSize: '0.88rem', flexWrap: 'wrap' }}>
+            <span style={{ color: 'var(--accent-secondary)' }}><strong>Stops:</strong> {stops.length} Cities</span>
+            <span style={{ color: 'var(--accent-success)' }}><strong>Estimated Cost:</strong> {formatCurrency(totalSpent)}</span>
+            <span style={{ color: 'var(--text-muted)' }}><strong>Budget Cap:</strong> {formatCurrency(budget)}</span>
           </div>
         </div>
       </div>
 
       {/* Stops Timeline list */}
-      <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.4rem', marginBottom: '1.5rem' }}>Travel Stops & Activities</h3>
+      <h3 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.4rem', marginBottom: '1.5rem' }}>
+        Travel Stops & Daily Activities
+      </h3>
       
       <div className="timeline-track">
         {sortedStops.map((stop, index) => (
@@ -178,8 +186,8 @@ export default function PublicView({ shareId, token, setView, setSelectedTripId,
                             <span>{act.duration_hours}h</span>
                           </div>
                         </div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: 'var(--accent-success)' }}>
-                          ${act.cost}
+                        <div style={{ fontSize: '0.88rem', fontWeight: 'bold', color: 'var(--accent-success)' }}>
+                          {formatCurrency(act.cost)}
                         </div>
                       </div>
                     ))}

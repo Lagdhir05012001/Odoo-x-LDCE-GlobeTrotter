@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Compass, User as UserIcon, LogOut, Settings as SettingsIcon, Shield, Plus, Menu, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Compass, User as UserIcon, LogOut, Settings as SettingsIcon, Shield, Plus, Menu, X, Globe, ChevronDown, ArrowRightLeft, Sparkles } from 'lucide-react';
 import './App.css';
 import Dashboard from './components/Dashboard';
 import TripList from './components/TripList';
@@ -7,6 +7,11 @@ import ItineraryBuilder from './components/ItineraryBuilder';
 import PublicView from './components/PublicView';
 import Settings from './components/Settings';
 import AdminDashboard from './components/AdminDashboard';
+import AnimatedBackground from './components/AnimatedBackground';
+import CurrencyConverterModal from './components/CurrencyConverterModal';
+import TripCreatedCelebrationModal from './components/TripCreatedCelebrationModal';
+import { useCurrency } from './context/CurrencyContext';
+import { useToast } from './context/ToastContext';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -19,6 +24,15 @@ export default function App() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' or 'signup'
   const [showCreateTripModal, setShowCreateTripModal] = useState(false);
+  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [showCurrencyDropdown, setShowCurrencyDropdown] = useState(false);
+  const [showCelebrationModal, setShowCelebrationModal] = useState(false);
+  const [createdTripData, setCreatedTripData] = useState(null);
+  const currencyDropdownRef = useRef(null);
+
+  // Currency & Toasts
+  const { currency, setCurrency, activeCurrency, currencies, convertFromUSD, convertToUSD } = useCurrency();
+  const { addToast } = useToast();
   
   // Mobile menu state
   const [menuOpen, setMenuOpen] = useState(false);
@@ -33,11 +47,22 @@ export default function App() {
   const [tripName, setTripName] = useState('');
   const [tripStart, setTripStart] = useState('');
   const [tripEnd, setTripEnd] = useState('');
-  const [tripBudget, setTripBudget] = useState('1000');
+  const [tripBudgetInput, setTripBudgetInput] = useState('1000');
   const [tripDesc, setTripDesc] = useState('');
   const [tripCover, setTripCover] = useState('');
 
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (currencyDropdownRef.current && !currencyDropdownRef.current.contains(event.target)) {
+        setShowCurrencyDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Load user session on mount
   useEffect(() => {
@@ -90,6 +115,7 @@ export default function App() {
     setToken('');
     setUser(null);
     setView('dashboard');
+    addToast('You have been logged out successfully.', 'info');
   };
 
   const handleAuthSubmit = async (e) => {
@@ -116,6 +142,7 @@ export default function App() {
         setShowAuthModal(false);
         setAuthPassword('');
         setAuthName('');
+        addToast(`Welcome back, ${data.user.name}! 🚀`, 'success');
       } else {
         setAuthError(data.message || 'Authentication failed');
       }
@@ -127,9 +154,13 @@ export default function App() {
   const handleCreateTripSubmit = async (e) => {
     e.preventDefault();
     if (!token) {
-      alert('You must be logged in to create a trip');
+      setShowAuthModal(true);
       return;
     }
+
+    // Convert input from active currency into USD base for storage
+    const enteredAmount = parseFloat(tripBudgetInput) || 1000.0;
+    const usdAmount = convertToUSD(enteredAmount, currency);
 
     try {
       const res = await fetch('http://localhost:5000/api/trips', {
@@ -142,7 +173,7 @@ export default function App() {
           name: tripName,
           start_date: tripStart,
           end_date: tripEnd,
-          budget_limit: parseFloat(tripBudget) || 1000.0,
+          budget_limit: Math.round(usdAmount),
           description: tripDesc,
           cover_image: tripCover
         })
@@ -150,26 +181,36 @@ export default function App() {
 
       if (res.ok) {
         const data = await res.json();
+        
         // Reset inputs
         setTripName('');
         setTripStart('');
         setTripEnd('');
-        setTripBudget('1000');
+        setTripBudgetInput('1000');
         setTripDesc('');
         setTripCover('');
         setShowCreateTripModal(false);
 
-        // Take user to the builder directly
+        // Save created trip data and show celebration modal
         setSelectedTripId(data.id);
         setRefreshTrigger(prev => prev + 1);
-        setView('builder');
+        setCreatedTripData(data);
+        setShowCelebrationModal(true);
+
+        addToast(`🎉 Trip "${data.name}" created! Real-time email sent! ✉️`, 'success');
       } else {
         const err = await res.json();
-        alert(err.message || 'Failed to create trip');
+        addToast(err.message || 'Failed to create trip', 'error');
       }
     } catch (err) {
       console.error(err);
+      addToast('Error connecting to server', 'error');
     }
+  };
+
+  const handleProceedToBuilder = () => {
+    setShowCelebrationModal(false);
+    setView('builder');
   };
 
   const openCreateTripModal = (prefilledCityName = '') => {
@@ -179,7 +220,10 @@ export default function App() {
       return;
     }
     setTripName(prefilledCityName ? `Trip to ${prefilledCityName}` : '');
-    setTripDesc(prefilledCityName ? `Exploring the sights and experiences in ${prefilledCityName}.` : '');
+    setTripDesc(prefilledCityName ? `Exploring the sights, culture and experiences in ${prefilledCityName}.` : '');
+    // Initialize budget with 1000 converted to active currency
+    const defaultBudget = Math.round(convertFromUSD(1000, currency));
+    setTripBudgetInput(String(defaultBudget));
     setShowCreateTripModal(true);
   };
 
@@ -187,6 +231,7 @@ export default function App() {
     const updated = { ...user, ...updatedDetails };
     setUser(updated);
     localStorage.setItem('globetrotter_user', JSON.stringify(updated));
+    addToast('Profile updated successfully! ✨', 'success');
   };
 
   const navigateTo = (v) => {
@@ -194,22 +239,17 @@ export default function App() {
     setMenuOpen(false);
   };
 
+  const handleCurrencyChange = (currCode) => {
+    setCurrency(currCode);
+    setShowCurrencyDropdown(false);
+    addToast(`Currency switched to ${currencies[currCode]?.flag} ${currCode} (${currencies[currCode]?.symbol})`, 'sparkle');
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       
-      {/* Background Animated Blobs */}
-      <div className="bg-blob bg-blob-1" />
-      <div className="bg-blob bg-blob-2" />
-      <div className="bg-blob bg-blob-3" />
-
-      {/* Animated Cloud Particles */}
-      <div className="cloud-particle">☁️</div>
-      <div className="cloud-particle">☁️</div>
-      <div className="cloud-particle">☁️</div>
-
-      {/* Animated Airplane Decoration */}
-      <div className="plane-decoration">✈️</div>
-      <div className="plane-trail" />
+      {/* High-Performance Canvas & Aurora Background */}
+      <AnimatedBackground />
 
       {/* Navigation Header */}
       <header className="app-header">
@@ -259,8 +299,63 @@ export default function App() {
           )}
         </nav>
 
-        {/* User Auth Buttons (Desktop) */}
+        {/* Header Right Actions: Currency Selector & Auth */}
         <div className="auth-section">
+          
+          {/* Currency Selector Dropdown */}
+          <div className="currency-selector-wrapper" ref={currencyDropdownRef}>
+            <button 
+              className="currency-trigger-btn"
+              onClick={() => setShowCurrencyDropdown(!showCurrencyDropdown)}
+              title="Change Display Currency"
+            >
+              <span>{activeCurrency.flag}</span>
+              <span>{activeCurrency.code}</span>
+              <span style={{ color: 'var(--accent-secondary)', fontSize: '0.8rem' }}>({activeCurrency.symbol})</span>
+              <ChevronDown size={14} style={{ opacity: 0.7, transform: showCurrencyDropdown ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+            </button>
+
+            {showCurrencyDropdown && (
+              <div className="currency-dropdown-menu">
+                <div style={{ padding: '0.35rem 0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>SELECT CURRENCY</span>
+                  <button 
+                    onClick={() => { setShowCurrencyDropdown(false); setShowCurrencyModal(true); }}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent-primary)', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '2px' }}
+                  >
+                    <ArrowRightLeft size={11} /> Converter
+                  </button>
+                </div>
+                {Object.values(currencies).map((c) => (
+                  <div 
+                    key={c.code}
+                    className={`currency-option-item ${c.code === currency ? 'active' : ''}`}
+                    onClick={() => handleCurrencyChange(c.code)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '1.1rem' }}>{c.flag}</span>
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{c.code} <span style={{ opacity: 0.75 }}>({c.symbol})</span></div>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{c.name}</div>
+                      </div>
+                    </div>
+                    {c.code === currency && <span style={{ color: 'var(--accent-secondary)', fontSize: '0.8rem' }}>✓</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Quick FX Converter Modal Trigger */}
+          <button 
+            onClick={() => setShowCurrencyModal(true)} 
+            className="btn btn-secondary btn-icon"
+            style={{ padding: '0.45rem', borderRadius: '8px' }}
+            title="Open Live Multi-Country FX Converter"
+          >
+            <ArrowRightLeft size={16} style={{ color: 'var(--accent-secondary)' }} />
+          </button>
+
           {token ? (
             <div className="user-info">
               <img 
@@ -340,7 +435,7 @@ export default function App() {
       </div>
 
       {/* Main View Shell */}
-      <main className="main-content" style={{ position: 'relative', zIndex: 2 }}>
+      <main className="main-content" style={{ position: 'relative', zIndex: 2, flex: 1 }}>
         {view === 'dashboard' && (
           <Dashboard 
             user={user} 
@@ -348,6 +443,7 @@ export default function App() {
             setView={setView} 
             setSelectedTripId={setSelectedTripId}
             openCreateTripModal={openCreateTripModal}
+            openCurrencyModal={() => setShowCurrencyModal(true)}
           />
         )}
         
@@ -400,14 +496,32 @@ export default function App() {
       </main>
 
       {/* Footer */}
-      <footer className="app-footer">
-        GlobeTrotter © {new Date().getFullYear()} — Made with ❤️ for LDCE Hackathon
+      <footer className="app-footer" style={{ position: 'relative', zIndex: 2 }}>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <span>GlobeTrotter © {new Date().getFullYear()} — Empowering Personalized Travel</span>
+          <span style={{ opacity: 0.4 }}>•</span>
+          <span style={{ color: 'var(--text-secondary)' }}>Current Currency: <strong>{activeCurrency.flag} {activeCurrency.code} ({activeCurrency.symbol})</strong></span>
+        </div>
       </footer>
+
+      {/* Live FX Multi-Currency Converter Modal */}
+      <CurrencyConverterModal 
+        isOpen={showCurrencyModal} 
+        onClose={() => setShowCurrencyModal(false)} 
+      />
+
+      {/* Trip Created Celebration & Email Notification Modal */}
+      <TripCreatedCelebrationModal
+        isOpen={showCelebrationModal}
+        tripData={createdTripData}
+        onClose={() => setShowCelebrationModal(false)}
+        onGoToBuilder={handleProceedToBuilder}
+      />
 
       {/* Login / Signup Modal */}
       {showAuthModal && (
-        <div className="modal-overlay" onClick={() => setShowAuthModal(false)}>
-          <div className="modal-content glass-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay animate-fade-in" onClick={() => setShowAuthModal(false)}>
+          <div className="modal-content glass-panel animate-scale-up" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, marginBottom: '1.25rem', textAlign: 'center' }}>
               {authMode === 'login' ? '✈️ Sign In to GlobeTrotter' : '🌍 Create Account'}
             </h2>
@@ -485,10 +599,10 @@ export default function App() {
 
       {/* Create Trip Modal */}
       {showCreateTripModal && (
-        <div className="modal-overlay" onClick={() => setShowCreateTripModal(false)}>
-          <div className="modal-content glass-panel" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, marginBottom: '1.25rem' }}>
-              🗺️ Plan New Trip
+        <div className="modal-overlay animate-fade-in" onClick={() => setShowCreateTripModal(false)}>
+          <div className="modal-content glass-panel animate-scale-up" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '540px' }}>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.75rem', fontWeight: 800, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span>🗺️ Plan New Trip</span>
             </h2>
             
             <form onSubmit={handleCreateTripSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -498,7 +612,7 @@ export default function App() {
                 <input 
                   type="text" 
                   required 
-                  placeholder="e.g. Summer Vacation in Paris" 
+                  placeholder="e.g. Gujarat Heritage Tour / Paris Vacation" 
                   value={tripName} 
                   onChange={(e) => setTripName(e.target.value)} 
                   className="form-input" 
@@ -531,13 +645,17 @@ export default function App() {
 
               <div className="trip-form-budget">
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Budget Limit ($)</label>
+                  <label className="form-label">
+                    Budget Limit ({activeCurrency.flag} {activeCurrency.code} {activeCurrency.symbol})
+                  </label>
                   <input 
                     type="number" 
                     required 
-                    value={tripBudget} 
-                    onChange={(e) => setTripBudget(e.target.value)} 
+                    min="1"
+                    value={tripBudgetInput} 
+                    onChange={(e) => setTripBudgetInput(e.target.value)} 
                     className="form-input" 
+                    placeholder={`e.g. 50000 ${activeCurrency.code}`}
                   />
                 </div>
                 <div className="form-group" style={{ marginBottom: 0 }}>
@@ -553,9 +671,9 @@ export default function App() {
               </div>
 
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Description</label>
+                <label className="form-label">Trip Highlights / Description</label>
                 <textarea 
-                  placeholder="What is the purpose or highlights of this journey..." 
+                  placeholder="What is the purpose, mood, or must-see highlights of this adventure..." 
                   value={tripDesc} 
                   onChange={(e) => setTripDesc(e.target.value)} 
                   className="form-input" 
