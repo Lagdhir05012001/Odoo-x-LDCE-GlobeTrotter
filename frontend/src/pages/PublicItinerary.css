@@ -1,0 +1,20 @@
+.public-itinerary { min-height: 100vh; max-width: 980px; margin: 0 auto; padding: 36px 22px 60px; }
+.public-hero { display: flex; justify-content: space-between; gap: 28px; align-items: center; padding: 36px; border-radius: 16px; background: linear-gradient(135deg, #0f766e, #164e63); color: white; }
+.public-hero h1 { margin: 7px 0 10px; font-size: 2.5rem; }
+.public-hero p { margin: 0 0 12px; color: #ccfbf1; }
+.public-hero span:last-child { color: #e0f2fe; }
+.public-kicker { color: #fcd34d; text-transform: uppercase; font-size: .75rem; font-weight: 700; letter-spacing: .1em; }
+.public-hero img { width: 190px; height: 150px; object-fit: cover; border-radius: 10px; }
+.public-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 18px 0; }
+.social-link { display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; color: #0f766e; background: white; text-decoration: none; font-size: .85rem; font-weight: 600; }
+.public-days { display: grid; gap: 14px; }
+.public-day { padding: 22px; border: 1px solid #dbe4ea; border-radius: 12px; background: white; box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+.public-day header { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 4px; }
+.public-day header strong { color: #0f766e; font-size: .85rem; }
+.public-day h2 { margin: 0; font-size: 1.2rem; }
+.public-activity { display: flex; justify-content: space-between; gap: 20px; padding: 14px 0; border-bottom: 1px solid #f1f5f9; }
+.public-activity:last-of-type { border-bottom: 0; }
+.public-activity p { color: #64748b; margin: 5px 0 0; font-size: .85rem; }
+.public-activity > span { color: #0f766e; white-space: nowrap; font-size: .82rem; }
+.public-empty, .public-loading { color: #64748b; text-align: center; padding: 40px; }
+@media (max-width: 600px) { .public-hero { padding: 24px; flex-direction: column; align-items: flex-start; } .public-hero h1 { font-size: 2rem; } .public-hero img { width: 100%; } .public-day header { flex-direction: column; gap: 5px; } .public-actions { justify-content: stretch; } .public-actions button { flex: 1; } }
