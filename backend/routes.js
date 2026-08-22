@@ -139,6 +139,8 @@ router.delete('/profile', authenticateToken, async (req, res) => {
   }
 });
 
+const { sendTripCreatedEmail } = require('./mailer');
+
 // ---------------- CITIES & ACTIVITIES DICTIONARY ----------------
 
 // Search cities
@@ -148,11 +150,11 @@ router.get('/cities', async (req, res) => {
     let cities;
     if (q) {
       cities = await dbAll(
-        'SELECT * FROM seed_cities WHERE name LIKE ? OR country LIKE ? LIMIT 10',
+        'SELECT * FROM seed_cities WHERE name LIKE ? OR country LIKE ? ORDER BY popularity DESC LIMIT 100',
         [`%${q}%`, `%${q}%`]
       );
     } else {
-      cities = await dbAll('SELECT * FROM seed_cities LIMIT 10');
+      cities = await dbAll('SELECT * FROM seed_cities ORDER BY popularity DESC, country ASC LIMIT 100');
     }
     res.json(cities);
   } catch (error) {
@@ -166,9 +168,9 @@ router.get('/activities/recommend', async (req, res) => {
   try {
     let activities;
     if (city) {
-      activities = await dbAll('SELECT * FROM seed_activities WHERE city_name = ?', [city]);
+      activities = await dbAll('SELECT * FROM seed_activities WHERE city_name LIKE ?', [`%${city}%`]);
     } else {
-      activities = await dbAll('SELECT * FROM seed_activities LIMIT 10');
+      activities = await dbAll('SELECT * FROM seed_activities LIMIT 20');
     }
     res.json(activities);
   } catch (error) {
@@ -197,7 +199,7 @@ router.get('/trips', authenticateToken, async (req, res) => {
   }
 });
 
-// Create a new trip
+// Create a new trip & Send Real-time Confirmation Email
 router.post('/trips', authenticateToken, async (req, res) => {
   const { name, start_date, end_date, description, cover_image, budget_limit } = req.body;
   if (!name || !start_date || !end_date) {
@@ -212,7 +214,37 @@ router.post('/trips', authenticateToken, async (req, res) => {
       'INSERT INTO trips (user_id, name, start_date, end_date, description, cover_image, budget_limit, share_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [req.user.id, name, start_date, end_date, description, finalCover, budget_limit || 1000.0, share_id]
     );
-    res.status(201).json({ id: result.id, name, start_date, end_date, description, cover_image: finalCover, budget_limit, share_id });
+
+    // Get user details for sending real-time confirmation email
+    const user = await dbGet('SELECT name, email FROM users WHERE id = ?', [req.user.id]);
+    
+    let emailResult = { success: false };
+    if (user && user.email) {
+      emailResult = await sendTripCreatedEmail({
+        toEmail: user.email,
+        userName: user.name,
+        tripName: name,
+        startDate: start_date,
+        endDate: end_date,
+        budget: budget_limit || 1000.0,
+        description,
+        shareUrl: `http://localhost:5173/?share=${share_id}`
+      });
+    }
+
+    res.status(201).json({ 
+      id: result.id, 
+      name, 
+      start_date, 
+      end_date, 
+      description, 
+      cover_image: finalCover, 
+      budget_limit, 
+      share_id,
+      emailSent: emailResult.success,
+      recipientEmail: user ? user.email : null,
+      emailPreviewUrl: emailResult.previewUrl || null
+    });
   } catch (error) {
     console.error('Create trip error:', error);
     res.status(500).json({ message: 'Error creating trip' });
