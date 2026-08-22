@@ -1,1 +1,0 @@
-# Odoo-x-LDCE-GlobeTrotter
